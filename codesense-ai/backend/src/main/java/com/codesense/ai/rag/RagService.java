@@ -60,6 +60,12 @@ public class RagService {
     @Value("${codesense.ai.rag.max-context-tokens:4096}")
     private int maxContextTokens;
 
+    @Value("${codesense.ai.rag.vector-candidates:30}")
+    private int vectorCandidates;
+
+    @Value("${codesense.ai.rag.keyword-candidates:30}")
+    private int keywordCandidates;
+
     /**
      * Process a repository chat request.
      * Retrieves relevant context chunks, constructs a prompt, and generates an answer.
@@ -101,6 +107,18 @@ public class RagService {
             long t3 = System.currentTimeMillis();
             List<RepositoryChunk> relevantChunks = searchRelevantChunks(projectId, repositoryId, question);
             log.info("Vector search completed in {}ms: found {} chunks", System.currentTimeMillis() - t3, relevantChunks.size());
+
+            if (relevantChunks.isEmpty()) {
+                String insufficient = "I could not answer this repository question because the retrieved context "
+                    + "is insufficient. Re-index the repository and ensure relevant source files are available.";
+                persistMessages(conversation, question, insufficient, List.of());
+                return ChatResponseDto.builder()
+                    .conversationId(conversation.getId())
+                    .answer(insufficient)
+                    .sources(List.of())
+                    .modelId(llmService.getProviderName())
+                    .build();
+            }
 
             long t4 = System.currentTimeMillis();
             String context = buildContext(relevantChunks);
@@ -159,7 +177,19 @@ public class RagService {
 
     private List<RepositoryChunk> searchRelevantChunks(UUID projectId, UUID repositoryId, String question) {
         try {
-            return vectorSearchService.semanticSearch(projectId, repositoryId, question, topK);
+            java.util.LinkedHashMap<UUID, RepositoryChunk> merged = new java.util.LinkedHashMap<>();
+            int vectorLimit = vectorCandidates > 0 ? vectorCandidates : topK;
+            int keywordLimit = keywordCandidates > 0 ? keywordCandidates : topK;
+            for (RepositoryChunk chunk : vectorSearchService.semanticSearch(
+                    projectId, repositoryId, question, vectorLimit)) {
+                merged.put(chunk.getId(), chunk);
+            }
+            for (RepositoryChunk chunk : vectorSearchService.keywordSearch(
+                    projectId, repositoryId, question, keywordLimit)) {
+                merged.putIfAbsent(chunk.getId(), chunk);
+            }
+            int finalLimit = topK > 0 ? topK : 5;
+            return merged.values().stream().limit(finalLimit).toList();
         } catch (Exception e) {
             log.warn("Vector search failed (proceeding without context): {}", e.getMessage());
             return List.of();

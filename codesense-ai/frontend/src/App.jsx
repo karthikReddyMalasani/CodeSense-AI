@@ -7,13 +7,9 @@ import { ProjectProvider } from './context/ProjectContext';
 import { EditorProvider } from './context/EditorContext';
 import { AIProvider } from './context/AIContext';
 
-import PrivateRoute from './components/common/PrivateRoute';
 import Sidebar from './components/Sidebar/Sidebar';
 import Navbar from './components/Navbar/Navbar';
 
-import LoginPage from './pages/LoginPage';
-import RegisterPage from './pages/RegisterPage';
-import OAuthConsentPage from './pages/OAuthConsentPage';
 import DashboardPage from './pages/DashboardPage';
 import ProjectsPage from './pages/ProjectsPage';
 import ProjectDetailPage from './pages/ProjectDetailPage';
@@ -72,15 +68,11 @@ function App() {
             <EditorProvider>
               <AIProvider>
                 <Routes>
-                  {/* Public Auth Routes (No Sidebar/Navbar) */}
-                  <Route path="/login" element={<LoginPage />} />
-                  <Route path="/register" element={<RegisterPage />} />
-                  <Route path="/oauth/consent" element={<OAuthConsentPage />} />
-
-                  {/* Protected Main Application Layout Shell */}
-                  <Route element={<PrivateRoute />}>
-                    <Route path="/*" element={<AppLayout />} />
-                  </Route>
+                  {/* Login is temporarily disabled; legacy auth paths return to the app. */}
+                  <Route path="/login" element={<Navigate to="/dashboard" replace />} />
+                  <Route path="/register" element={<Navigate to="/dashboard" replace />} />
+                  <Route path="/oauth/consent" element={<Navigate to="/dashboard" replace />} />
+                  <Route path="/*" element={<AppLayout />} />
 
                   <Route path="*" element={<Navigate to="/dashboard" replace />} />
                 </Routes>

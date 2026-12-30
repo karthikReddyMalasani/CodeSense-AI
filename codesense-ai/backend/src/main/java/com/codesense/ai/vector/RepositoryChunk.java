@@ -82,12 +82,33 @@ public class RepositoryChunk {
     @Column(name = "metadata", columnDefinition = "jsonb")
     private String metadata;
 
+    @Column(name = "source_hash")
+    private String sourceHash;
+
+    @Column(name = "model_name")
+    private String modelName;
+
+    @Column(name = "embedding_model")
+    private String embeddingModel;
+
+    @Column(name = "package_name")
+    private String packageName;
+
+    @Column(name = "class_name")
+    private String className;
+
+    @Column(name = "method_name")
+    private String methodName;
+
     /**
      * The embedding vector stored as native vector(768) in PGVector.
      * Dimensions must match EMBEDDING_DIMENSION configuration.
      */
     @Column(name = "embedding", columnDefinition = "vector(768)")
     private float[] embedding;
+
+    @Column(name = "embedding_bge_m3", columnDefinition = "vector(1024)")
+    private float[] embeddingBgeM3;
 
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)

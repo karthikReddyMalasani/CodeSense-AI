@@ -89,6 +89,15 @@ public class Repository {
     @Column(name = "error_message", columnDefinition = "TEXT")
     private String errorMessage;
 
+    @Column(name = "source_hash")
+    private String sourceHash;
+
+    @Column(name = "model_name")
+    private String modelName;
+
+    @Column(name = "index_version")
+    private String indexVersion;
+
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

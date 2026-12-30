@@ -19,5 +19,18 @@ services:
       timeout: 5s
       retries: 5
 
+  ai-service:
+    build:
+      context: ./ai-service
+      dockerfile: Dockerfile
+    environment:
+      LLM_PROVIDER: ${LLM_PROVIDER:-qwen}
+      LLM_MODEL: ${LLM_MODEL:-Qwen/Qwen2.5-Coder-7B-Instruct}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-BAAI/bge-m3}
+      RERANKER_ENABLED: ${RERANKER_ENABLED:-false}
+    ports:
+      - "8001:8001"
+
 volumes:
   codesense_pgdata:

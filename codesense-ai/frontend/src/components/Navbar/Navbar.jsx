@@ -13,7 +13,7 @@ const Navbar = () => {
 
   const handleLogout = () => {
     logout();
-    navigate('/login');
+    navigate('/dashboard', { replace: true });
   };
 
   const handleSearchSubmit = (e) => {

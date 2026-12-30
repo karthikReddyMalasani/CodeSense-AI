@@ -1,10 +1,10 @@
 # CodeSense AI
 
-An AI-powered multi-language code intelligence and documentation platform.
+Repository-aware code intelligence for Spring Boot and multi-language repositories.
 
 ## Overview
 
-CodeSense AI lets you upload repositories, analyze source code across 13 programming languages, and use **Google Gemini** for intelligent code understanding, RAG-based Q&A, documentation generation, and semantic search.
+CodeSense AI ingests ZIP or GitHub repositories, extracts AST and dependency information, stores code-aware chunks in PGVector, and produces grounded RAG answers and architecture diagrams. The existing React, JWT authentication, Spring Boot, JavaParser, Mermaid, and repository workflows are preserved.
 
 ## Team Structure
 
@@ -22,16 +22,18 @@ CodeSense AI lets you upload repositories, analyze source code across 13 program
 - 📁 Project & repository management
 - 📦 ZIP repository upload + GitHub import
 - 🤖 AI chatbot per repository (RAG pipeline)
-- 🔍 Semantic search with PGVector
+- 🔍 Hybrid semantic and PostgreSQL full-text search with PGVector
 - 💡 Code explanation, README & API docs generation
 - 🌐 13 languages: Java, Python, JS, TS, C, C++, C#, Go, Rust, PHP, Ruby, Kotlin, Swift
-- 📊 Code metrics, dependency graphs, UML/architecture diagrams
+- 📊 Source-derived HLD, LLD, ER diagrams, dependency graphs, and code metrics
+- 🧠 Configurable Qwen, Ollama, Groq, and compatibility providers
+- ⚡ Separate FastAPI service for BGE-M3 embeddings and reranking
 
 ## Quick Start (5 minutes)
 
 ### Prerequisites
 
-- Java 23 (or 21+)
+- Java 21
 - Node.js 18+
 - Maven at `C:\Users\Karth\apache-maven-3.9.9\bin\mvn.cmd` (or on PATH)
 
@@ -47,18 +49,20 @@ CodeSense AI lets you upload repositories, analyze source code across 13 program
 docker compose -f docker-compose.dev.yml up -d
 ```
 
-### Step 2 — Get a Gemini API key
+### Step 2 — Configure an AI provider
 
-1. Go to https://aistudio.google.com/apikey
-2. Create an API key for the Gemini API
-3. Copy the key securely
+Choose hosted Qwen through an OpenAI-compatible endpoint, a local Ollama/Qwen endpoint, or Groq fallback. Hosted Hugging Face inference is not assumed to be unlimited.
 
 ### Step 3 — Configure environment
 
 ```powershell
 Copy-Item .env.example .env
 # Open .env and set:
-#   GEMINI_API_KEY=your_gemini_key_here
+#   LLM_PROVIDER=qwen
+#   LLM_MODEL=Qwen/Qwen2.5-Coder-7B-Instruct
+#   AI_SERVICE_URL=http://localhost:8001
+#   EMBEDDING_MODEL=BAAI/bge-m3
+#   GROQ_API_KEY=optional_fallback_key
 #   DATABASE_URL=jdbc:postgresql://...  (Neon URL or localhost)
 #   DATABASE_USERNAME=...
 #   DATABASE_PASSWORD=...
@@ -96,14 +100,19 @@ Frontend: http://localhost:3000
 
 ## AI Provider
 
-| Variable | Value | Description |
-|----------|-------|-------------|
-| `AI_LLM_PROVIDER` | `gemini` | Real AI answers via Google Gemini |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model used for generation |
-| `AI_EMBEDDING_PROVIDER` | `gemini` | Gemini embeddings for semantic search |
-| `AI_LLM_PROVIDER` | `gemini` | Gemini responses |
-
-> Gemini API quotas and billing depend on your Google AI Studio project.
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `LLM_PROVIDER` | `qwen` | Primary provider: `qwen`, `ollama`, or `groq` |
+| `LLM_MODEL` | `Qwen/Qwen2.5-Coder-7B-Instruct` | OpenAI-compatible Qwen model |
+| `LLM_ENDPOINT` | AI service URL | Optional OpenAI-compatible endpoint |
+| `OLLAMA_ENDPOINT` | `http://localhost:11434` | Local Ollama-compatible endpoint |
+| `HF_TOKEN` | empty | Hugging Face token for supported hosted endpoints |
+| `GROQ_API_KEY` | empty | Groq fallback API key |
+| `AI_SERVICE_URL` | `http://localhost:8001` | FastAPI AI service |
+| `EMBEDDING_MODEL` | `BAAI/bge-m3` | BGE-M3 embedding model |
+| `EMBEDDING_DIMENSION` | `1024` | Configured embedding dimension |
+| `RERANKER_MODEL` | `BAAI/bge-reranker-v2-m3` | Optional reranker |
+| `RERANKER_ENABLED` | `false` | Enable reranking |
 
 ---
 
@@ -111,8 +120,8 @@ Frontend: http://localhost:3000
 
 ```powershell
 cd backend
-& "C:\Users\Karth\apache-maven-3.9.9\bin\mvn.cmd" test
-# Expected: Tests run: 97, Failures: 0, Errors: 0
+JAVA_HOME=/path/to/jdk21 ./mvnw test
+# Expected: Tests run: 118, Failures: 0, Errors: 0
 ```
 
 ---
@@ -123,6 +132,7 @@ cd backend
 docker compose up --build
 # Frontend: http://localhost:3000
 # Backend:  http://localhost:8080
+# AI service: http://localhost:8001
 # Prometheus: http://localhost:9090
 # Grafana:    http://localhost:3001
 ```
@@ -140,6 +150,7 @@ codesense-ai/
 │       ├── parser/   # JavaParser, regex multi-lang, JGraphT, PlantUML
 │       ├── project/  # Project CRUD
 │       └── repository/ # ZIP upload, GitHub clone, file indexing
+├── ai-service/       # FastAPI — BGE-M3, Qwen/Groq/Ollama generation, RAG
 ├── frontend/         # React 18 + Vite — 14 pages
 ├── docs/             # Architecture, API, RAG, parser, deployment docs
 ├── test-data/        # Sample repos for testing
@@ -159,10 +170,13 @@ codesense-ai/
 | `DATABASE_USERNAME` | ✅ | DB username |
 | `DATABASE_PASSWORD` | ✅ | DB password |
 | `JWT_SECRET` | ✅ | 64+ char base64 secret |
-| `GEMINI_API_KEY` | ✅ (for AI) | From Google AI Studio |
-| `GEMINI_MODEL` | optional | default: `gemini-2.5-flash` |
-| `GEMINI_EMBEDDING_MODEL` | optional | default: `gemini-embedding-001` |
-| `EMBEDDING_DIMENSION` | optional | default: `768` |
+| `LLM_PROVIDER` | optional | default: `qwen` |
+| `LLM_MODEL` | optional | default: `Qwen/Qwen2.5-Coder-7B-Instruct` |
+| `AI_SERVICE_URL` | optional | default: `http://localhost:8001` |
+| `EMBEDDING_MODEL` | optional | default: `BAAI/bge-m3` |
+| `EMBEDDING_DIMENSION` | optional | default: `1024` |
+| `HF_TOKEN` | optional | Hosted Hugging Face token |
+| `GROQ_API_KEY` | optional | Groq fallback key |
 | `GITHUB_ACCESS_TOKEN` | optional | For private GitHub repos |
 | `UPLOAD_DIR` | optional | default: `./uploads` |
 | `MAX_UPLOAD_SIZE_MB` | optional | default: `100` |

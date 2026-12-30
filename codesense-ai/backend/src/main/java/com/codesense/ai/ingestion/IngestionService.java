@@ -55,6 +55,8 @@ public class IngestionService {
     private final VectorSearchService vectorSearchService;
     private final LanguageDetectionService languageDetectionService;
     private final RepositoryProcessingLock processingLock;
+    private final SourceHashService sourceHashService;
+    private final com.codesense.ai.cache.AnalysisCacheService analysisCacheService;
 
     @Value("${codesense.ai.ingestion.batch-size:50}")
     private int batchSize;
@@ -101,6 +103,11 @@ public class IngestionService {
         List<RepositoryFile> files = repositoryFileRepository.findByRepositoryIdAndIgnoredFalse(repositoryId);
         log.info("Ingesting {} files for repository: {}", files.size(), repositoryId);
 
+        String sourceHash = sourceHashService != null ? sourceHashService.compute(files) : null;
+        repo.setSourceHash(sourceHash);
+        repo.setIndexVersion("rag-v2");
+        repo.setModelName("BAAI/bge-m3");
+
         List<RepositoryChunk> batch = new ArrayList<>();
         int totalChunks = 0;
 
@@ -121,6 +128,9 @@ public class IngestionService {
         }
 
         finalizeIngestion(repo, totalChunks);
+        if (analysisCacheService != null) {
+            analysisCacheService.invalidate(repositoryId);
+        }
     }
 
     private boolean shouldSkipFile(RepositoryFile file) {
@@ -231,7 +241,12 @@ public class IngestionService {
         List<float[]> embeddings = embeddingService.generateEmbeddings(texts);
 
         for (int i = 0; i < chunks.size() && i < embeddings.size(); i++) {
-            chunks.get(i).setEmbedding(embeddings.get(i));
+            float[] embedding = embeddings.get(i);
+            if (embedding.length == 1024) {
+                chunks.get(i).setEmbeddingBgeM3(embedding);
+            } else if (embedding.length == 768) {
+                chunks.get(i).setEmbedding(embedding);
+            }
         }
 
         vectorSearchService.saveChunks(chunks);

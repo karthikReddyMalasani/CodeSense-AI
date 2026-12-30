@@ -70,6 +70,8 @@ public class ChunkingService {
                 .startLine(element.getStartLine())
                 .endLine(element.getEndLine())
                 .content(element.getContent())
+                .sourceHash(repository.getSourceHash())
+                .embeddingModel("BAAI/bge-m3")
                 .build();
             chunks.add(chunk);
         }
@@ -120,6 +122,8 @@ public class ChunkingService {
                     .startLine(startLine + 1)
                     .endLine(endLine)
                     .content(buildChunkWithHeader(filePath, language, startLine + 1, chunkText))
+                    .sourceHash(repository.getSourceHash())
+                    .embeddingModel("BAAI/bge-m3")
                     .build();
                 chunks.add(chunk);
             }

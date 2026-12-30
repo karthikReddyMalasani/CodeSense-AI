@@ -40,6 +40,21 @@ public interface RepositoryChunkRepository extends JpaRepository<RepositoryChunk
         @Param("topK") int topK
     );
 
+    @Query(value = """
+        SELECT rc.*
+        FROM repository_chunks rc
+        WHERE rc.project_id = :projectId
+          AND rc.repository_id = :repositoryId
+          AND rc.embedding_bge_m3 IS NOT NULL
+        ORDER BY rc.embedding_bge_m3 <=> CAST(:embedding AS vector)
+        LIMIT :topK
+        """, nativeQuery = true)
+    List<RepositoryChunk> findSimilarChunksBgeM3(
+        @Param("projectId") UUID projectId,
+        @Param("repositoryId") UUID repositoryId,
+        @Param("embedding") String embedding,
+        @Param("topK") int topK);
+
     /**
      * Semantic similarity search with minimum similarity threshold.
      */
@@ -83,6 +98,22 @@ public interface RepositoryChunkRepository extends JpaRepository<RepositoryChunk
     );
 
     long countByRepositoryId(UUID repositoryId);
+
+    @Query(value = """
+        SELECT rc.*
+        FROM repository_chunks rc
+        WHERE rc.project_id = :projectId
+          AND rc.repository_id = :repositoryId
+          AND rc.search_vector IS NOT NULL
+          AND rc.search_vector @@ plainto_tsquery('simple', :query)
+        ORDER BY ts_rank(rc.search_vector, plainto_tsquery('simple', :query)) DESC
+        LIMIT :topK
+        """, nativeQuery = true)
+    List<RepositoryChunk> findKeywordChunks(
+        @Param("projectId") UUID projectId,
+        @Param("repositoryId") UUID repositoryId,
+        @Param("query") String query,
+        @Param("topK") int topK);
 
     @Modifying
     @Transactional

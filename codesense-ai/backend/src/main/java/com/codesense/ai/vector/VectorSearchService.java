@@ -40,6 +40,9 @@ public class VectorSearchService {
         float[] queryEmbedding = embeddingService.generateEmbedding(query);
         String pgVectorStr = toPgVectorString(queryEmbedding);
         log.debug("Semantic search: project={}, repo={}, queryLen={}, topK={}", projectId, repositoryId, query.length(), topK);
+        if (queryEmbedding.length == 1024) {
+            return chunkRepository.findSimilarChunksBgeM3(projectId, repositoryId, pgVectorStr, topK);
+        }
         return chunkRepository.findSimilarChunks(projectId, repositoryId, pgVectorStr, topK);
     }
 
@@ -48,6 +51,11 @@ public class VectorSearchService {
         float[] queryEmbedding = embeddingService.generateEmbedding(query);
         String pgVectorStr = toPgVectorString(queryEmbedding);
         return chunkRepository.findSimilarChunksAboveThreshold(projectId, repositoryId, pgVectorStr, minSimilarity, topK);
+    }
+
+    public List<RepositoryChunk> keywordSearch(
+            UUID projectId, UUID repositoryId, String query, int topK) {
+        return chunkRepository.findKeywordChunks(projectId, repositoryId, query, topK);
     }
 
     public List<SearchResultDto> search(UUID projectId, UUID repositoryId, String query) {

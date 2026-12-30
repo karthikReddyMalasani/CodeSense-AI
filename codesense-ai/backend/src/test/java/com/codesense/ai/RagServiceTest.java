@@ -122,9 +122,6 @@ class RagServiceTest {
         when(conversationRepository.save(any())).thenReturn(savedConv);
         when(messageRepository.findTop6ByConversationIdOrderByCreatedAtDesc(any())).thenReturn(new ArrayList<>());
         when(vectorSearchService.semanticSearch(any(), any(), any(), anyInt())).thenReturn(List.of());
-        when(promptTemplates.repositoryChat(any(), any(), any())).thenReturn("prompt");
-        when(llmService.generate(any())).thenReturn(
-            LLMResponse.builder().success(true).generatedText("I could not find enough information.").modelId("mock").build());
         when(messageRepository.save(any())).thenReturn(new ConversationMessage());
 
         ChatRequestDto request = new ChatRequestDto();
